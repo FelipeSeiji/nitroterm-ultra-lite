@@ -1,5 +1,16 @@
 # NitroTerm Ultra Lite 0.4.0
 
+## Complemento opcional
+
+Modo GTK3/VTE opcional. Requer python3-gi, gir1.2-gtk-3.0 e gir1.2-vte-2.91. Ctrl+Shift+T abre uma aba e Ctrl+Shift+W fecha a atual. Ctrl+PageUp e Ctrl+PageDown alternam abas. Ctrl+Shift+C e Ctrl+Shift+V usam a área de transferência. Aceita `-w diretório` e `-e comando argumentos`. Para menor consumo, use o executável padrão.
+
+Depois de instalar o programa principal, execute na raiz do repositório:
+
+```sh
+install -Dm755 nitroterm-tabs "$HOME/.local/bin/nitroterm-tabs"
+```
+
+
 Terminal experimental em Rust `no_std` para Linux x86-64. Requer X11 ou XWayland local de 24 bits, fontes X11 `9x15` e `9x15bold` e suporte a `TIOCGPTPEER`.
 
 ## Instalação
