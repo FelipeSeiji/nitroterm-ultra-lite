@@ -618,7 +618,7 @@ fn run(c: &mut x::X, first: usize, stack: *const usize) -> ! {
     let mut previous = None;
     let mut old_cursor = 0;
     let mut dims = (0, 0);
-    loop {
+    'render: loop {
         while sys(61, usize::MAX, 0, 1, 0) as isize > 0 {}
         let fd = fds[active];
         let a = &mut pages[active].0;
@@ -716,11 +716,14 @@ fn run(c: &mut x::X, first: usize, stack: *const usize) -> ! {
         }
         c.rect(offset, 1, (w - offset).max(0), 4, BG);
         let mut closed = None;
-        let e = if let Some(event) = c.finish(w, h, ep) {
-            event
-        } else {
+        let mut event = c.finish(w, h, ep);
+        let e = loop {
+            if let Some(e) = event {
+                break e;
+            }
             let mut info = [0u32; 3];
             if sys(232, ep, info.as_mut_ptr() as _, 1, 0) != 1 {
+                event = c.wait(ep);
                 continue;
             }
             let i = info[1] as usize;
@@ -730,10 +733,16 @@ fn run(c: &mut x::X, first: usize, stack: *const usize) -> ! {
                 for &b in &buf[..n] {
                     terms[i].feed(&mut pages[i].0, b, fds[i]);
                 }
+                if i == active {
+                    continue 'render;
+                }
+                // Background output changes its own grid only.
+                pages[i].0.trim();
+                event = c.wait(ep);
                 continue;
             }
             closed = Some(i);
-            [0; 32]
+            break [0; 32];
         };
         let key = if e[0] == 2 { c.key(&e) } else { 0 };
         let mut switch = None;

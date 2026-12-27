@@ -227,6 +227,9 @@ impl X {
         self.req(62, 0, &[a + 4, a, a + 3, 0, 0, word(w, h)], &[]);
 
         self.flush();
+        self.wait(pty)
+    }
+    pub fn wait(&mut self, pty: usize) -> Option<[u8; 32]> {
         loop {
             let mut f = [self.fd as u32, 1, pty as u32, 1];
             sys(7, f.as_mut_ptr() as _, 2, usize::MAX, 0);
