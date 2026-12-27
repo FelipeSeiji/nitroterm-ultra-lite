@@ -1,10 +1,10 @@
-# NitroTerm Ultra Lite 0.4.0
+# NitroTerm Ultra Lite 0.4.1
 
 ## Janela principal
 
 Ctrl+Shift+T abre uma aba na janela atual. Ctrl+PageUp e Ctrl+PageDown alternam as sessões. Ctrl+Shift+W fecha a aba ativa. As barras superiores identificam as abas, com a atual em verde. Até oito sessões independentes. O consumo das aplicações e shells iniciados em cada aba é adicional. As fontes X11 do terminal nativo têm cobertura limitada. O script nitroterm-tabs permanece para compatibilidade com Unicode via VTE.
 
-Estas alterações estão no código-fonte da branch principal. Para usá-las, recompile o projeto. Pacotes anteriores podem não incluir esses atalhos.
+Os executáveis desta versão incluem os atalhos descritos acima.
 
 
 ## Script auxiliar
@@ -22,12 +22,12 @@ Terminal experimental em Rust `no_std` para Linux x86-64. Requer X11 ou XWayland
 
 ## Instalação
 
-Baixe o [pacote Linux e o SHA-256](https://github.com/FelipeSeiji/nitroterm-ultra-lite/releases/tag/v0.4.0) na mesma pasta e execute sem sudo.
+Baixe o [pacote Linux e o SHA-256](https://github.com/FelipeSeiji/nitroterm-ultra-lite/releases/tag/v0.4.1) na mesma pasta e execute sem sudo.
 
 ```sh
-sha256sum -c NitroTerm-0.4.0-linux-x86_64.tar.gz.sha256 &&
-tar -xzf NitroTerm-0.4.0-linux-x86_64.tar.gz &&
-cd nitroterm-0.4.0 &&
+sha256sum -c NitroTerm-0.4.1-linux-x86_64.tar.gz.sha256 &&
+tar -xzf NitroTerm-0.4.1-linux-x86_64.tar.gz &&
+cd nitroterm-0.4.1 &&
 ./instalar.sh
 ```
 
