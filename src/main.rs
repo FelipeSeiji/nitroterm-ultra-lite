@@ -101,7 +101,7 @@ const BLUE: u32 = 0x86acff;
 const BG: u32 = 0x101724;
 unsafe fn arg<'a>(p: *const u8) -> &'a [u8] {
     let mut n = 0;
-    while *p.add(n) != 0 {
+    while p.add(n).read_volatile() != 0 {
         n += 1
     }
     core::slice::from_raw_parts(p, n)
@@ -181,7 +181,8 @@ unsafe fn child(stack: *const usize, fd: usize, slave: usize) -> ! {
     }
     let mut p = stack.add(*stack + 2);
     let mut shell = c"/bin/sh".as_ptr() as usize;
-    let mut vars = [0usize; 1024];
+    let mut storage = core::mem::MaybeUninit::<[usize; 1024]>::uninit();
+    let vars = storage.as_mut_ptr().cast::<usize>();
     let mut n = 0;
     while *p != 0 {
         let s = arg(*p as _);
@@ -196,14 +197,15 @@ unsafe fn child(stack: *const usize, fd: usize, slave: usize) -> ! {
             if n >= 1020 {
                 exit(1)
             }
-            vars[n] = *p;
+            vars.add(n).write(*p);
             n += 1
         }
         p = p.add(1)
     }
-    vars[n] = c"TERM=xterm-256color".as_ptr() as _;
-    vars[n + 1] = c"COLORTERM=truecolor".as_ptr() as _;
-    sys(59, shell, [shell, 0].as_ptr() as _, vars.as_ptr() as _, 0);
+    *vars.add(n) = c"TERM=xterm-256color".as_ptr() as _;
+    *vars.add(n + 1) = c"COLORTERM=truecolor".as_ptr() as _;
+    vars.add(n + 2).write(0);
+    sys(59, shell, [shell, 0].as_ptr() as _, vars as _, 0);
     fail(b"Falha ao iniciar shell\r\n")
 }
 fn size(fd: usize, w: usize, h: usize) {
