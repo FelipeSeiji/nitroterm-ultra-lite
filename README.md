@@ -1,6 +1,13 @@
 # NitroTerm Ultra Lite 0.4.0
 
-## Complemento opcional
+## Janela principal
+
+Ctrl+Shift+T abre uma aba na janela atual. Ctrl+PageUp e Ctrl+PageDown alternam as sessões. Ctrl+Shift+W fecha a aba ativa. As barras superiores identificam as abas, com a atual em verde. Até oito sessões independentes. O consumo das aplicações e shells iniciados em cada aba é adicional. As fontes X11 do terminal nativo têm cobertura limitada. O script nitroterm-tabs permanece para compatibilidade com Unicode via VTE.
+
+Estas alterações estão no código-fonte da branch principal. Para usá-las, recompile o projeto. Pacotes anteriores podem não incluir esses atalhos.
+
+
+## Script auxiliar
 
 Modo GTK3/VTE opcional. Requer python3-gi, gir1.2-gtk-3.0 e gir1.2-vte-2.91. Ctrl+Shift+T abre uma aba e Ctrl+Shift+W fecha a atual. Ctrl+PageUp e Ctrl+PageDown alternam abas. Ctrl+Shift+C e Ctrl+Shift+V usam a área de transferência. Aceita `-w diretório` e `-e comando argumentos`. Para menor consumo, use o executável padrão.
 
