@@ -116,7 +116,7 @@ unsafe fn start(stack: *const usize) -> ! {
     }
     let base = &raw const boot_begin as usize;
     sys(28, base, (&raw const boot_end as usize) - base, 4, 0);
-    run(x, fd)
+    run(x, fd, stack)
 }
 #[inline(never)]
 #[link_section = ".startup"]
@@ -142,7 +142,10 @@ unsafe fn init(stack: *const usize) -> (&'static mut x::X, usize) {
     }
     file.0[159] = 0;
     let x = x::X::open(display, &file.0);
-    let fd = sys(2, c"/dev/ptmx".as_ptr() as _, 258, 0, 0);
+    (x, open_tab(stack))
+}
+unsafe fn open_tab(stack: *const usize) -> usize {
+    let fd = sys(2, c"/dev/ptmx".as_ptr() as _, 258 | 0x80000, 0, 0);
     if fd > i32::MAX as usize || sys(16, fd, 0x40045431, &0u32 as *const _ as _, 0) != 0 {
         fail(b"PTY indisponivel\n")
     }
@@ -159,7 +162,7 @@ unsafe fn init(stack: *const usize) -> (&'static mut x::X, usize) {
         child(stack, fd, slave)
     }
     close(slave);
-    (x, fd)
+    fd
 }
 #[inline(never)]
 #[link_section = ".startup"]
@@ -222,7 +225,27 @@ const N: usize = 512;
 type Line = [u64; W];
 mod grid;
 use grid::Grid;
-static mut SCREEN: Grid = Grid::new();
+const TABS: usize = 8;
+#[repr(align(4096))]
+struct Page(Grid);
+static mut SCREEN: [Page; TABS] = [const { Page(Grid::new()) }; TABS];
+fn monitor(ep: usize, fd: usize, index: usize) {
+    let event = [1u32, index as u32, 0];
+    if sys(233, ep, 1, fd, event.as_ptr() as _) != 0 {
+        fail(b"epoll_ctl\n")
+    }
+}
+fn blank() -> Term {
+    Term {
+        w: 100,
+        h: 30,
+        end: 30,
+        fg: FG,
+        bg: BG,
+        ..Default::default()
+    }
+}
+
 const PAL: [u32; 16] = [
     0x222938, 0xff707d, GREEN, 0xfad67a, BLUE, 0xd79cf7, 0x63d6ef, 0xd5dbe9, 0x808da8, 0xff95a0,
     0x95f8c7, 0xffe698, 0xaac6ff, 0xedbaff, 0x9aecff, 0xffffff,
@@ -575,26 +598,29 @@ impl Term {
     }
 }
 static mut CLIP: [u8; 8192] = [0; 8192];
-fn run(c: &mut x::X, fd: usize) -> ! {
-    let a = unsafe { &mut *(&raw mut SCREEN) };
+fn run(c: &mut x::X, first: usize, stack: *const usize) -> ! {
+    let ep = sys(291, 0x80000, 0, 0, 0);
+    monitor(ep, first, 0);
+    let mut fds = [usize::MAX; TABS];
+    fds[0] = first;
+    let mut active = 0usize;
+    let mut terms: [Term; TABS] = core::array::from_fn(|_| blank());
+    let pages = unsafe { &mut *(&raw mut SCREEN) };
+
     let large = unsafe { &mut *(&raw mut CLIP) };
     let mut small = [0u8; 192];
     let mut clip: &mut [u8] = &mut small;
     let mut used = 0;
     let (mut w, mut h) = (916, 496);
-    let mut t = Term {
-        w: 100,
-        h: 30,
-        end: 30,
-        fg: FG,
-        bg: BG,
-        ..Default::default()
-    };
     let mut selection: Option<(usize, usize)> = None;
     let mut previous = None;
     let mut old_cursor = 0;
     let mut dims = (0, 0);
     loop {
+        while sys(61, usize::MAX, 0, 1, 0) as isize > 0 {}
+        let fd = fds[active];
+        let a = &mut pages[active].0;
+        let t = &mut terms[active];
         a.trim();
         let resize = dims != (w, h);
         if resize {
@@ -608,7 +634,7 @@ fn run(c: &mut x::X, fd: usize) -> ! {
             c.rect(0, 0, w, h, BG)
         }
 
-        let row = move |y: usize| {
+        let row = |y: usize| {
             if t.alt {
                 N + y
             } else {
@@ -678,23 +704,105 @@ fn run(c: &mut x::X, fd: usize) -> ! {
                 BLUE,
             )
         }
-        let Some(e) = c.finish(w, h, fd) else {
-            // Bound work per frame so sustained PTY output cannot starve input.
-            for _ in 0..32 {
-                let mut buf = [0; 512];
-                let n = sys(0, fd, buf.as_mut_ptr() as _, buf.len(), 0);
-                if n == 0 || n > buf.len() {
-                    exit(0)
+        let mut offset = 8;
+        for (i, &f) in fds.iter().enumerate() {
+            if f == usize::MAX {
+                continue;
+            }
+            c.rect(offset, 1, 40, 4, if i == active { GREEN } else { BLUE });
+            offset += 44;
+        }
+        c.rect(offset, 1, (w - offset).max(0), 4, BG);
+        let mut closed = None;
+        let e = if let Some(event) = c.finish(w, h, ep) {
+            event
+        } else {
+            let mut info = [0u32; 3];
+            if sys(232, ep, info.as_mut_ptr() as _, 1, 0) != 1 {
+                continue;
+            }
+            let i = info[1] as usize;
+            let mut buf = [0; 4096];
+            let n = sys(0, fds[i], buf.as_mut_ptr() as _, buf.len(), 0);
+            if n > 0 && n <= buf.len() {
+                for &b in &buf[..n] {
+                    terms[i].feed(&mut pages[i].0, b, fds[i]);
                 }
-                for b in &buf[..n] {
-                    t.feed(a, *b, fd)
+                continue;
+            }
+            closed = Some(i);
+            [0; 32]
+        };
+        let key = if e[0] == 2 { c.key(&e) } else { 0 };
+        let mut switch = None;
+        if e[28] & 4 != 0 && key != 0 {
+            if e[28] & 1 != 0 && matches!(key, 84 | 116) {
+                if let Some(i) = fds.iter().position(|&f| f == usize::MAX) {
+                    fds[i] = unsafe { open_tab(stack) };
+                    monitor(ep, fds[i], i);
+                    switch = Some(i);
+                } else {
+                    continue;
                 }
-                let mut poll = [fd as u32, 1];
-                if sys(7, poll.as_mut_ptr() as _, 1, 0, 0) != 1 || poll[1] & (1 << 16) == 0 {
-                    break;
-                }
+            } else if e[28] & 1 != 0 && matches!(key, 87 | 119) {
+                closed = Some(active)
+            } else if matches!(key, 0xff55 | 0xff56) {
+                let delta = if key == 0xff55 { TABS - 1 } else { 1 };
+                switch = (1..=TABS)
+                    .map(|n| (active + delta * n) % TABS)
+                    .find(|&i| fds[i] != usize::MAX);
+            }
+        }
+        if e[0] == 4 && e[1] == 1 && u16at(&e, 26) < 8 {
+            switch = fds
+                .iter()
+                .enumerate()
+                .filter(|(_, f)| **f != usize::MAX)
+                .nth(u16at(&e, 24).saturating_sub(8) as usize / 44)
+                .map(|(i, _)| i);
+        }
+        if let Some(i) = closed {
+            close(fds[i]);
+            fds[i] = usize::MAX;
+            terms[i] = blank();
+            let base = &mut pages[i] as *mut Page as usize;
+            sys(28, base, core::mem::size_of::<Page>(), 4, 0);
+            switch = if active == i {
+                fds.iter().position(|&f| f != usize::MAX)
+            } else {
+                Some(active)
+            };
+            if switch.is_none() {
+                exit(0)
+            }
+        }
+        if let Some(i) = switch {
+            active = i;
+            selection = None;
+            previous = None;
+            let t = &mut terms[i];
+            let nw = ((w - 16) / 9).clamp(1, W as i32) as usize;
+            let nh = ((h - 16) / 16).clamp(1, 100) as usize;
+            if (t.w, t.h) != (nw, nh) {
+                t.w = nw;
+                t.h = nh;
+                t.x = t.x.min(nw - 1);
+                t.y = t.y.min(nh - 1);
+                t.end = nh;
+                t.top = 0;
+                size(fds[i], nw, nh)
             }
             continue;
+        }
+        let t = &mut terms[active];
+        let a = &mut pages[active].0;
+        let (alternate, base, view) = (t.alt, t.base, t.view);
+        let row = |y: usize| {
+            if alternate {
+                N + y
+            } else {
+                (base + N + y - view) % N
+            }
         };
         let pos = || {
             let val = |i| u16at(&e, i) as i16 as i32;
