@@ -1,4 +1,8 @@
-# NitroTerm Ultra Lite 0.4.1
+# NitroTerm Ultra Lite 0.4.2
+
+## Renderização adaptativa em v0.4.2
+
+O terminal copia apenas a faixa de linhas modificadas durante a edição normal. Restaura a superfície ao reexibir a janela e agrupa eventos consecutivos de redimensionamento.
 
 ## Janela principal
 
@@ -22,12 +26,12 @@ Terminal experimental em Rust `no_std` para Linux x86-64. Requer X11 ou XWayland
 
 ## Instalação
 
-Baixe o [pacote Linux e o SHA-256](https://github.com/FelipeSeiji/nitroterm-ultra-lite/releases/tag/v0.4.1) na mesma pasta e execute sem sudo.
+Baixe o [pacote Linux e o SHA-256](https://github.com/FelipeSeiji/nitroterm-ultra-lite/releases/tag/v0.4.2) na mesma pasta e execute sem sudo.
 
 ```sh
-sha256sum -c NitroTerm-0.4.1-linux-x86_64.tar.gz.sha256 &&
-tar -xzf NitroTerm-0.4.1-linux-x86_64.tar.gz &&
-cd nitroterm-0.4.1 &&
+sha256sum -c NitroTerm-0.4.2-linux-x86_64.tar.gz.sha256 &&
+tar -xzf NitroTerm-0.4.2-linux-x86_64.tar.gz &&
+cd nitroterm-0.4.2 &&
 ./instalar.sh
 ```
 

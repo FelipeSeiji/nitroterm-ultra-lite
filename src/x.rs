@@ -222,9 +222,23 @@ impl X {
     pub fn key(&self, e: &[u8]) -> u32 {
         self.keys[e[1] as usize + 256 * (e[28] as usize & 1)] as u32
     }
-    pub fn finish(&mut self, w: i32, h: i32, pty: usize) -> Option<[u8; 32]> {
+    pub fn finish(&mut self, w: i32, top: i32, bottom: i32, pty: usize) -> Option<[u8; 32]> {
         let a = self.win;
-        self.req(62, 0, &[a + 4, a, a + 3, 0, 0, word(w, h)], &[]);
+        if top < bottom {
+            self.req(
+                62,
+                0,
+                &[
+                    a + 4,
+                    a,
+                    a + 3,
+                    word(0, top),
+                    word(0, top),
+                    word(w, bottom - top),
+                ],
+                &[],
+            );
+        }
 
         self.flush();
         self.wait(pty)
@@ -238,6 +252,13 @@ impl X {
             }
             let mut e = [0; 32];
             self.read(&mut e);
+            if matches!(e[0], 12 | 22) {
+                batch::damage(
+                    self.fd,
+                    &mut e,
+                    if adaptive::pressure() != 0 { 512 } else { 192 },
+                );
+            }
             match e[0] {
                 0 => fail(b"Erro X11\n"),
                 161 if get(&e, 12) == self.quit => exit(0),

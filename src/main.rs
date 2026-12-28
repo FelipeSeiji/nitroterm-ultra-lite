@@ -1,5 +1,7 @@
 #![no_std]
 #![no_main]
+mod adaptive;
+mod batch;
 use core::arch::{asm, global_asm};
 global_asm!(".global _start", "_start:", "mov rdi,rsp", "call start");
 #[panic_handler]
@@ -618,6 +620,7 @@ fn run(c: &mut x::X, first: usize, stack: *const usize) -> ! {
     let mut previous = None;
     let mut old_cursor = 0;
     let mut dims = (0, 0);
+    let mut restore = false;
     'render: loop {
         while sys(61, usize::MAX, 0, 1, 0) as isize > 0 {}
         let fd = fds[active];
@@ -645,13 +648,22 @@ fn run(c: &mut x::X, first: usize, stack: *const usize) -> ! {
         };
         let selected =
             move |i: usize| selection.is_some_and(|(l, r)| l.min(r) <= i && i <= l.max(r));
+        let (mut top, mut bottom) = if full || restore || t.view > 0 {
+            (0, h)
+        } else {
+            (h, 0)
+        };
+        restore = false;
         for y in 0..t.h {
             let changed = a.take_change(row(y));
             if !full {
                 if !changed && y != old_cursor && y != t.y {
                     continue;
                 }
-                c.rect(0, 8 + 16 * y as i32, w, 16, BG);
+                let row_top = 8 + 16 * y as i32;
+                top = top.min(row_top);
+                bottom = bottom.max((row_top + 16).min(h));
+                c.rect(0, row_top, w, 16, BG);
             }
             let line = a.read(row(y));
             let mut x = 0;
@@ -706,17 +718,19 @@ fn run(c: &mut x::X, first: usize, stack: *const usize) -> ! {
                 BLUE,
             )
         }
-        let mut offset = 8;
-        for (i, &f) in fds.iter().enumerate() {
-            if f == usize::MAX {
-                continue;
+        if full {
+            let mut offset = 8;
+            for (i, &f) in fds.iter().enumerate() {
+                if f == usize::MAX {
+                    continue;
+                }
+                c.rect(offset, 1, 40, 4, if i == active { GREEN } else { BLUE });
+                offset += 44;
             }
-            c.rect(offset, 1, 40, 4, if i == active { GREEN } else { BLUE });
-            offset += 44;
+            c.rect(offset, 1, (w - offset).max(0), 4, BG);
         }
-        c.rect(offset, 1, (w - offset).max(0), 4, BG);
         let mut closed = None;
-        let mut event = c.finish(w, h, ep);
+        let mut event = c.finish(w, top, bottom, ep);
         let e = loop {
             if let Some(e) = event {
                 break e;
@@ -822,7 +836,9 @@ fn run(c: &mut x::X, first: usize, stack: *const usize) -> ! {
         };
         let mut copy = false;
         match e[0] {
+            12 => restore = true,
             22 => {
+                restore = true;
                 w = u16at(&e, 20) as i32;
                 h = u16at(&e, 22) as i32;
                 let nw = ((w - 16) / 9).clamp(1, W as i32) as usize;
