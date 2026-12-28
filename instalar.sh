@@ -13,3 +13,6 @@ Icon=utilities-terminal
 Terminal=false
 Categories=System;TerminalEmulator;
 DESKTOP
+if [ -x nitroterm-vte ]; then
+  install -m755 nitroterm-vte nitroterm-tabs "$HOME/.local/bin/"
+fi

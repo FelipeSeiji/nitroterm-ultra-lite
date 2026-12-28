@@ -1,62 +1,7 @@
 #!/bin/sh
-# Modo opcional. Instale em ~/.local/bin com chmod +x. Requer python3-gi, GTK3 e gir1.2-vte-2.91.
+set -eu
 root="$HOME/.local/lib/nitro-extras/usr/lib/x86_64-linux-gnu"
 if [ -d "$root" ]; then
  export LD_LIBRARY_PATH="$root${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
- export GI_TYPELIB_PATH="$root/girepository-1.0${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
 fi
-exec /usr/bin/python3 - "$@" <<'PY'
-import gi,os,sys,argparse
-gi.require_version('Gtk','3.0')
-gi.require_version('Vte','2.91')
-from gi.repository import Gtk,Gdk,GLib,Vte
-ap=argparse.ArgumentParser()
-ap.add_argument('-w','--workdir',default=os.getcwd())
-ap.add_argument('-e','--execute',nargs=argparse.REMAINDER)
-args=ap.parse_args()
-win=Gtk.Window(title='NitroTerm • Abas')
-win.set_default_size(830,510)
-book=Gtk.Notebook()
-book.set_scrollable(True)
-win.add(book)
-def close(t):
-    i=book.page_num(t)
-    if i>=0: book.remove_page(i)
-    if not book.get_n_pages(): win.destroy()
-def tab(cmd=None):
-    t=Vte.Terminal()
-    t.set_scrollback_lines(3000)
-    t.set_allow_hyperlink(True)
-    label=Gtk.Label(label='Terminal')
-    book.append_page(t,label)
-    book.set_tab_reorderable(t,True)
-    t.connect('window-title-changed',lambda v: label.set_text((v.get_window_title() or 'Terminal')[:28]))
-    t.connect('child-exited',lambda v,status:close(v))
-    win.show_all()
-    book.set_current_page(book.page_num(t))
-    t.grab_focus()
-    env=[f'{k}={v}' for k,v in os.environ.items() if k not in ('LD_LIBRARY_PATH','GI_TYPELIB_PATH')]
-    def ready(term,pid,error,data):
-        if error:
-            print(error,file=sys.stderr)
-            close(term)
-    t.spawn_async(Vte.PtyFlags.DEFAULT,args.workdir,cmd or [os.environ.get('SHELL') or '/bin/sh'],env,
-                  GLib.SpawnFlags.SEARCH_PATH,None,None,-1,None,ready,None)
-def keys(w,e):
-    t=book.get_nth_page(book.get_current_page())
-    k=Gdk.keyval_name(e.keyval)
-    if not t or not e.state & Gdk.ModifierType.CONTROL_MASK: return False
-    if k in ('Page_Up','Page_Down'):
-        book.set_current_page((book.get_current_page()+(1 if k=='Page_Down' else -1))%book.get_n_pages())
-    elif not e.state & Gdk.ModifierType.SHIFT_MASK: return False
-    elif k=='T': tab()
-    elif k=='C': t.copy_clipboard_format(Vte.Format.TEXT)
-    elif k=='V': t.paste_clipboard()
-    elif k=='W': close(t)
-    else: return False
-    return True
-win.connect('key-press-event',keys)
-win.connect('destroy',lambda *_: Gtk.main_quit())
-tab(args.execute)
-Gtk.main()
-PY
+exec "$(dirname "$0")/nitroterm-vte" "$@"

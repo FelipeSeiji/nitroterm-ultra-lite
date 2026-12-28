@@ -1,23 +1,27 @@
 # NitroTerm Ultra Lite 0.4.2
 
+As instruções de compilação abaixo valem para a branch principal. Os pacotes de versões anteriores podem conter auxiliares antigos.
+
 ## Renderização adaptativa em v0.4.2
 
 O terminal copia apenas a faixa de linhas modificadas durante a edição normal. Restaura a superfície ao reexibir a janela e agrupa eventos consecutivos de redimensionamento.
 
 ## Janela principal
 
-Ctrl+Shift+T abre uma aba na janela atual. Ctrl+PageUp e Ctrl+PageDown alternam as sessões. Ctrl+Shift+W fecha a aba ativa. As barras superiores identificam as abas, com a atual em verde. Até oito sessões independentes. O consumo das aplicações e shells iniciados em cada aba é adicional. As fontes X11 do terminal nativo têm cobertura limitada. O script nitroterm-tabs permanece para compatibilidade com Unicode via VTE.
+Ctrl+Shift+T abre uma aba na janela atual. Ctrl+PageUp e Ctrl+PageDown alternam as sessões. Ctrl+Shift+W fecha a aba ativa. As barras superiores identificam as abas, com a atual em verde. Até oito sessões independentes. O consumo das aplicações e shells iniciados em cada aba é adicional. As fontes X11 do terminal nativo têm cobertura limitada. O lançador nitroterm-tabs permanece para compatibilidade com Unicode via VTE.
 
 Os executáveis desta versão incluem os atalhos descritos acima.
 
 
-## Script auxiliar
+## Auxiliar em Rust
 
-Modo GTK3/VTE opcional. Requer python3-gi, gir1.2-gtk-3.0 e gir1.2-vte-2.91. Ctrl+Shift+T abre uma aba e Ctrl+Shift+W fecha a atual. Ctrl+PageUp e Ctrl+PageDown alternam abas. Ctrl+Shift+C e Ctrl+Shift+V usam a área de transferência. Aceita `-w diretório` e `-e comando argumentos`. Para menor consumo, use o executável padrão.
+Modo GTK3/VTE opcional. Requer GTK 3 e libvte-2.91.so.0. Ctrl+Shift+T abre uma aba e Ctrl+Shift+W fecha a atual. Ctrl+PageUp e Ctrl+PageDown alternam abas. Ctrl+Shift+C e Ctrl+Shift+V usam a área de transferência. Aceita `-w diretório` e `-e comando argumentos`. Para menor consumo, use o executável padrão.
 
 Depois de instalar o programa principal, execute na raiz do repositório:
 
 ```sh
+rustc --edition=2021 -O -C strip=symbols -L "$HOME/.local/lib/nitro-extras/usr/lib/x86_64-linux-gnu" tabs.rs -o nitroterm-vte
+install -Dm755 nitroterm-vte "$HOME/.local/bin/nitroterm-vte"
 install -Dm755 nitroterm-tabs "$HOME/.local/bin/nitroterm-tabs"
 ```
 
